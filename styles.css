@@ -44,7 +44,7 @@ body.host{background:radial-gradient(ellipse at 50% 0%,#14603f 0%,#0b3d2e 45%,#0
 .players-panel h2{margin:0 0 1vh;font-size:clamp(1.4rem,2.2vw,2.2rem);color:var(--gold2)}
 .plist{flex:1;display:flex;flex-wrap:wrap;align-content:flex-start;gap:1vh 1vw;overflow:auto;min-height:18vh}
 .pchip{display:flex;align-items:center;gap:.5em;background:rgba(0,0,0,.28);border:2px solid rgba(255,255,255,.12);padding:.5em .9em;border-radius:999px;font-size:clamp(1.1rem,1.7vw,1.7rem);font-weight:700;animation:pop .35s ease}
-@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes pop{from{transform:scale(.4)}to{transform:scale(1)}}
 .pchip .av{font-size:1.3em}
 .empty{opacity:.7;font-size:clamp(1.1rem,1.6vw,1.5rem);padding:2vh 0}
 .settings{display:flex;flex-wrap:wrap;gap:1vh 1.2vw;margin-top:1.4vh;padding-top:1.4vh;border-top:2px dashed rgba(242,193,78,.35)}
