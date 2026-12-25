@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+<defs><radialGradient id="bg" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#1b2a4a"/><stop offset="1" stop-color="#080e1c"/></radialGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#f2c14e"/><stop offset="1" stop-color="#b8860b"/></linearGradient>
+<linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f04a4a"/><stop offset="1" stop-color="#a3121f"/></linearGradient>
+<linearGradient id="green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fae5a"/><stop offset="1" stop-color="#146b33"/></linearGradient>
+<linearGradient id="silver" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9aa3ad"/><stop offset=".5" stop-color="#f1f4f7"/><stop offset="1" stop-color="#8b949e"/></linearGradient></defs>
+<rect width="400" height="300" fill="url(#bg)"/>
+<g fill="#ffffff" opacity=".55"><circle cx="30" cy="40" r="2"/><circle cx="80" cy="220" r="1.6"/><circle cx="360" cy="50" r="2.2"/><circle cx="340" cy="240" r="1.8"/><circle cx="200" cy="25" r="1.5"/><circle cx="20" cy="150" r="1.4"/><circle cx="380" cy="150" r="1.6"/><circle cx="120" cy="30" r="1.2"/><circle cx="280" cy="270" r="1.4"/></g>
+<ellipse cx="200" cy="272" rx="120" ry="12" fill="#000" opacity=".22"/>
+
+<g transform="translate(200 150)">
+<path d="M-40 -110 Q-70 -100 -80 110 L-30 110 Q-30 -60 -20 -110 Z" fill="#f4f6f8" stroke="#c3c9d0" stroke-width="2"/>
+<path d="M40 -110 Q70 -100 80 110 L30 110 Q30 -60 20 -110 Z" fill="#f4f6f8" stroke="#c3c9d0" stroke-width="2"/>
+<rect x="-28" y="-112" width="56" height="222" rx="6" fill="#111318"/>
+<path d="M-24 -100 L24 -100" stroke="#2a6df4" stroke-width="4" opacity=".9"/>
+<ellipse cx="0" cy="112" rx="95" ry="12" fill="#1a1d24"/>
+<g transform="translate(0 150)"></g>
+</g>
+<g transform="translate(200 250)">
+<path d="M-60 -14 Q-70 10 -50 16 Q-36 16 -30 0 L30 0 Q36 16 50 16 Q70 10 60 -14 Q50 -26 30 -22 L-30 -22 Q-50 -26 -60 -14Z" fill="#f4f6f8" stroke="#aab1b9" stroke-width="2"/>
+<rect x="-14" y="-18" width="28" height="18" rx="4" fill="#1b4fd8" opacity=".8"/>
+<circle cx="-36" cy="-6" r="7" fill="#2a2f38"/><circle cx="36" cy="2" r="7" fill="#2a2f38"/>
+<g fill="#5b6470"><circle cx="40" cy="-10" r="2.5"/><circle cx="46" cy="-4" r="2.5"/><circle cx="34" cy="-4" r="2.5"/><circle cx="40" cy="2" r="2.5"/></g>
+</g>
+</svg>
