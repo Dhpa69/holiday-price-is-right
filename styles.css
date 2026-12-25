@@ -185,3 +185,48 @@ body.phone{background:radial-gradient(ellipse at 50% 0%,#14603f 0%,#0b3d2e 50%,#
 .linkbtn{background:none;color:var(--gold2);text-decoration:underline;font-size:1rem;margin-top:10px}
 @media (max-height:700px){.keypad button{font-size:1.5rem;padding:.3em 0}.guess-display{font-size:2.2rem}.ph-item img{width:76px;height:58px}}
 @media (max-width:900px) and (orientation:portrait){.lobby,.stage,.reveal{grid-template-columns:1fr}}
+
+/* ---------- Big-party layout (30-60 players) ---------- */
+body.host{overflow:hidden}
+.tv{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+.lobby{min-height:0}
+.lobby .panel{min-height:0;overflow:hidden}
+.players-panel{min-height:0}
+.plist{min-height:0;max-height:100%;overflow-y:auto;align-content:flex-start;gap:.7vh .6vw;padding-right:4px}
+.pchip{font-size:clamp(.95rem,1.25vw,1.35rem);padding:.35em .75em}
+.settings,.lobby-actions{flex-shrink:0}
+.lobby-actions{position:sticky;bottom:0}
+.qr-box svg,.qr-box img{width:min(36vh,32vw);height:min(36vh,32vw)}
+.side{min-height:0;max-height:100%}
+.locked-grid{max-height:26vh;overflow-y:auto;align-content:flex-start}
+.locked-grid.dense .lk{font-size:clamp(.8rem,1vw,1.05rem);padding:.2em .6em}
+.host-actions{flex-shrink:0}
+.reveal{min-height:0}
+.guesses{min-height:0;max-height:100%;overflow:hidden}
+.guesses .grow{padding:.45vh 1vw;font-size:clamp(.95rem,1.45vw,1.55rem)}
+.more-note{text-align:center;opacity:.8;font-weight:700;font-size:clamp(.9rem,1.3vw,1.3rem);padding:.4vh 0}
+.more-note.small{font-size:.9rem;line-height:1;padding:0 0 4px;letter-spacing:.3em}
+.board{min-height:0;overflow:hidden}
+.board-head{display:flex;align-items:center;justify-content:space-between;gap:1vw;flex-shrink:0}
+.board-head h2{flex:1}
+.board-actions.pinned{margin-top:0;padding-top:0;flex-shrink:0}
+.board-list{flex:1;min-height:0;overflow:hidden}
+.board-list.scroll,.standings.scroll{overflow-y:auto}
+.board-list.compact .brow{padding:.55vh 1.2vw;font-size:clamp(1rem,1.7vw,1.8rem);margin-bottom:.55vh}
+.final{min-height:0;overflow:hidden}
+.final .podium{margin:.6vh 0}
+.final .pod.p1 .step{height:15vh}
+.final .pod.p2 .step{height:11vh}
+.final .pod.p3 .step{height:8vh}
+.final .pod .av{font-size:clamp(2rem,4vw,3.6rem)}
+.final-actions{padding:.6vh 0}
+.standings{flex:0 1 auto;min-height:0;width:min(1000px,92vw)}
+.standings .brow{font-size:clamp(.9rem,1.3vw,1.35rem);padding:.35vh 1vw;margin-bottom:.35vh}
+.myrank{font-size:1.45rem;font-weight:900;color:#2a1a00;background:linear-gradient(180deg,#ffe9a8,#f2c14e);border-radius:999px;padding:.45em 1.1em;margin:6px 0;box-shadow:0 4px 0 #8a6508}
+.mini-board .tag{font-size:.7em}
+/* Two-column standings on the final screen so the Top 10 always fits */
+.standings{display:grid;grid-template-columns:1fr 1fr;gap:.35vh 1vw;align-content:start;width:min(1400px,94vw)}
+.standings .brow{margin-bottom:0}
+.standings.scroll{max-height:34vh;overflow-y:auto;padding-right:6px}
+.board-list.scroll{overflow-y:auto;padding-right:6px}
+.board-list.scroll .brow,.standings .brow{font-size:clamp(.9rem,1.35vw,1.45rem)}

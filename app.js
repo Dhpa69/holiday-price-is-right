@@ -118,6 +118,16 @@
     }
   };
 
+  function uniqueClientId(role) {
+    var s = "";
+    try {
+      var a = new Uint8Array(10);
+      (window.crypto || window.msCrypto).getRandomValues(a);
+      for (var i = 0; i < a.length; i++) s += ("0" + a[i].toString(16)).slice(-2);
+    } catch (e) { s = uid() + uid(); }
+    return ("hpir_" + role.charAt(0) + "_" + s + "_" + Date.now().toString(36).slice(-4)).slice(0, 40);
+  }
+
   // ---------- MQTT link (connects to both public brokers, dedupes) ----------
   function Link(room, role, onMsg, onStatus) {
     var self = this;
@@ -128,13 +138,13 @@
     BROKERS.forEach(function (b, i) {
       var c;
       try {
-        c = mqtt.connect(b.url, { clientId: "hpir_" + role + "_" + uid(), clean: true, keepalive: 30, reconnectPeriod: 3000, connectTimeout: 8000, protocolVersion: 4 });
+        c = mqtt.connect(b.url, { clientId: uniqueClientId(role), clean: true, keepalive: 30, reconnectPeriod: 3000, connectTimeout: 8000, protocolVersion: 4 });
       } catch (e) { return; }
       var entry = { b: b, c: c, ok: false };
       self.clients.push(entry);
       c.on("connect", function () {
         entry.ok = true;
-        c.subscribe([TOPIC + room + "/state", TOPIC + room + "/up"], { qos: 0 });
+        c.subscribe(TOPIC + room + (role === "host" ? "/up" : "/state"), { qos: 0 });
         self.status();
       });
       c.on("close", function () { entry.ok = false; self.status(); });
@@ -155,15 +165,6 @@
     var names = this.clients.filter(function (e) { return e.ok; }).map(function (e) { return e.b.name; });
     if (this.onStatus) this.onStatus(names);
   };
-  Link.prototype.send = function (chan, msg, retain) {
-    msg._id = uid();
-    var s = JSON.stringify(msg);
-    this.clients.forEach(function (e) { if (e.ok) { try { e.c.publish(TOPIC + e.c.__room + chan, s); } catch (x) {} } });
-    // publish with room
-    var room = this.room;
-    this.clients.forEach(function (e) { if (e.ok) { try { e.c.publish(TOPIC + room + "/" + chan, s, { qos: 0, retain: !!retain }); } catch (x) {} } });
-  };
-  // fix accidental publish above: first loop uses undefined room; guard by overriding
   Link.prototype.send = function (chan, msg, retain) {
     msg._id = uid();
     var s = JSON.stringify(msg), room = this.room;
@@ -192,37 +193,57 @@
     function publicState() {
       var it = item();
       var showPrice = S.phase === "reveal" || S.phase === "board" || S.phase === "final";
-      var locked = {};
-      Object.keys(S.guesses).forEach(function (id) { locked[id] = true; });
       return {
         t: "state", seq: ++S.seq, room: S.room, phase: S.phase, settings: S.settings,
         round: S.round, total: totalRounds(),
         item: it ? { id: it.id, title: it.title, cat: it.cat, desc: it.desc, img: it.img, price: showPrice ? it.price : undefined } : null,
         endsAt: S.endsAt, now: Date.now(),
-        players: players().map(function (p) { return { id: p.id, name: p.name, avatar: p.avatar, score: p.score, wins: p.wins, last: p.last || 0 }; }),
-        locked: locked,
+        players: players().map(function (p) { var o = { id: p.id, name: p.name, avatar: p.avatar, score: p.score, wins: p.wins, last: p.last || 0 }; if (S.phase === "guess") o.g = S.guesses[p.id] != null ? 1 : 0; return o; }),
         results: showPrice ? S.results : null
       };
     }
     function publish() { save(); if (link) link.send("state", publicState(), true); }
+    // Batch rapid join/guess updates: at most one broadcast per 400 ms in lobby/guess.
+    var pubTimer = null, lastPub = 0, renderTimer = null, lastRender = 0;
+    function publishSoon() {
+      var wait = 400 - (Date.now() - lastPub);
+      if (wait <= 0) { lastPub = Date.now(); publish(); }
+      else if (!pubTimer) pubTimer = setTimeout(function () { pubTimer = null; lastPub = Date.now(); publish(); }, wait);
+    }
+    function publishNow() {
+      if (pubTimer) { clearTimeout(pubTimer); pubTimer = null; }
+      if (renderTimer) { clearTimeout(renderTimer); renderTimer = null; }
+      lastPub = Date.now(); lastRender = Date.now();
+      publish();
+    }
+    function renderSoon() {
+      var wait = 400 - (Date.now() - lastRender);
+      if (wait <= 0) { lastRender = Date.now(); render(); }
+      else if (!renderTimer) renderTimer = setTimeout(function () { renderTimer = null; lastRender = Date.now(); render(); }, wait);
+    }
 
     function onUp(m) {
-      if (m.t === "hello") { if (link) link.send("state", publicState(), false); return; }
+      if (m.t === "hello") { return; }
       if (m.t === "join" && m.id) {
         var name = String(m.name || "").trim().slice(0, 16) || "Player";
         var p = S.players[m.id];
         if (!p) {
           S.players[m.id] = { id: m.id, name: name, avatar: AVATARS.indexOf(m.avatar) >= 0 ? m.avatar : "🎁", score: 0, wins: 0, last: 0, joined: Date.now() };
           Sound.join();
-        } else { p.name = name; if (AVATARS.indexOf(m.avatar) >= 0) p.avatar = m.avatar; }
-        publish(); render();
+        } else {
+          var av = AVATARS.indexOf(m.avatar) >= 0 ? m.avatar : p.avatar;
+          if (p.name === name && p.avatar === av) return; // duplicate rejoin, nothing changed
+          p.name = name; p.avatar = av;
+        }
+        publishSoon(); renderSoon();
         return;
       }
       if (m.t === "guess" && m.id && S.phase === "guess" && m.round === S.round && S.players[m.id]) {
         var g = Math.round(Number(m.amount));
         if (!isFinite(g) || g < 0 || g > 1000000) return;
-        if (S.guesses[m.id] == null) { S.guesses[m.id] = g; Sound.lock(); }
-        publish(); render();
+        if (S.guesses[m.id] != null) return; // duplicate
+        S.guesses[m.id] = g; Sound.lock();
+        publishSoon(); renderSoon();
         var ps = players();
         if (ps.length && ps.every(function (p) { return S.guesses[p.id] != null; })) setTimeout(function () { if (S.phase === "guess") reveal(); }, 900);
         return;
@@ -237,11 +258,11 @@
     }
     function nextRound() {
       S.round++;
-      if (S.round >= totalRounds()) { S.phase = "final"; S.results = S.results; publish(); render(); Sound.fanfare(); Confetti.start(12000); return; }
+      if (S.round >= totalRounds()) { S.phase = "final"; S.results = S.results; publishNow(); render(); Sound.fanfare(); Confetti.start(12000); return; }
       S.phase = "guess"; S.guesses = {}; S.results = null;
       S.endsAt = Date.now() + S.settings.timer * 1000;
       lastTickSec = null;
-      publish(); render();
+      publishNow(); render();
     }
     function reveal() {
       if (S.phase !== "guess") return;
@@ -271,15 +292,15 @@
       });
       S.results = rows;
       S.phase = "reveal";
-      publish(); render();
+      publishNow(); render();
       Sound.drumroll(1.6);
       setTimeout(function () { Sound.ding(); }, 1650);
     }
-    function showBoard() { S.phase = "board"; publish(); render(); }
+    function showBoard() { S.phase = "board"; publishNow(); render(); }
     function playAgain() {
       S.phase = "lobby"; S.round = -1; S.guesses = {}; S.results = null; S.order = [];
       players().forEach(function (p) { p.score = 0; p.wins = 0; p.last = 0; });
-      publish(); render();
+      publishNow(); render();
     }
     function newRoom() {
       if (!confirm("Start a brand-new room? Current players will need to scan the new QR code.")) return;
@@ -302,7 +323,7 @@
       if (left <= 0) reveal();
     }, 200);
     // periodic state rebroadcast so phones that missed a message catch up
-    setInterval(function () { if (link) link.send("state", publicState(), true); }, 4000);
+    setInterval(function () { if (link && Date.now() - lastPub > 3500) { lastPub = Date.now(); link.send("state", publicState(), true); } }, 4000);
 
     function connHtml() {
       return '<span class="conn"><span class="dot ' + (brokersUp.length ? "ok" : "") + '"></span>' + (brokersUp.length ? "Live · " + brokersUp.join(" + ") : "Connecting…") + "</span>";
@@ -334,7 +355,7 @@
         '<div class="marquee"><h1 class="title">Holiday Price Is Right<small>🎄 SCAN · GUESS · WIN 🎁</small></h1><p class="subtitle">Guess the price of holiday gifts — closest to the price wins!</p></div>' +
         '<div class="lobby">' +
         '<div class="panel qr-panel"><div class="qr-box" id="qr">' + qrSvg(joinUrl(S.room), 8) + '</div><div class="scan">📱 Scan with your phone camera</div><div class="roomlabel">ROOM CODE</div><div class="roomcode" id="roomcode">' + esc(S.room) + '</div><div class="url">' + esc(joinUrl(S.room).replace(/^https?:\/\//, "")) + "</div></div>" +
-        '<div class="panel players-panel"><h2>🎅 Players (' + ps.length + ')</h2><div class="plist" id="plist">' + (ps.length ? ps.map(function (p) { return '<div class="pchip"><span class="av">' + p.avatar + "</span>" + esc(p.name) + "</div>"; }).join("") : '<div class="empty">Waiting for players to scan and join<span class="wait-dots"></span></div>') + "</div>" +
+        '<div class="panel players-panel"><h2 id="pcount">🎅 ' + ps.length + (ps.length === 1 ? ' player joined' : ' players joined') + '</h2><div class="plist" id="plist">' + (ps.length ? ps.map(function (p) { return '<div class="pchip"><span class="av">' + p.avatar + "</span>" + esc(p.name) + "</div>"; }).join("") : '<div class="empty">Waiting for players to scan and join<span class="wait-dots"></span></div>') + "</div>" +
         '<div class="settings">' +
         '<div class="setting"><label>SCORING</label>' + seg("mode", [{ v: "closest", l: "Closest to Price" }, { v: "classic", l: "Classic: No Going Over" }], S.settings.mode) + "</div>" +
         '<div class="setting"><label>TIMER</label>' + seg("timer", [{ v: 20, l: "20s" }, { v: 30, l: "30s" }, { v: 45, l: "45s" }], S.settings.timer) + "</div>" +
@@ -351,7 +372,7 @@
         b.onclick = function () {
           var k = b.parentNode.getAttribute("data-setting"), v = b.getAttribute("data-v");
           S.settings[k] = k === "mode" ? v : Number(v);
-          publish(); render();
+          publishNow(); render();
         };
       });
     }
@@ -373,7 +394,7 @@
         '<div class="side"><div class="prompt">What\'s the price? Guess on your phone!</div>' +
         '<div class="timer" id="timer"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" stroke="rgba(255,255,255,.12)" stroke-width="9" fill="none"/><circle id="tring" cx="60" cy="60" r="54" stroke="#f2c14e" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="' + C.toFixed(2) + '" stroke-dashoffset="0"/></svg><div class="num" id="tnum">' + left + "</div></div>" +
         '<div class="counter" id="counter">' + n + " of " + ps.length + " locked in</div>" +
-        '<div class="locked-grid">' + ps.map(function (p) { return '<div class="lk ' + (S.guesses[p.id] != null ? "yes" : "") + '"><span>' + p.avatar + "</span>" + esc(p.name) + "</div>"; }).join("") + "</div>" +
+        '<div class="locked-grid' + (ps.length > 24 ? ' dense' : '') + '">' + ps.map(function (p) { return '<div class="lk ' + (S.guesses[p.id] != null ? "yes" : "") + '"><span>' + p.avatar + "</span>" + esc(p.name) + "</div>"; }).join("") + "</div>" +
         '<div class="host-actions"><button class="btn red" id="reveal">Reveal Now 🎁</button></div>' +
         "</div></div></div>";
       bindCommon();
@@ -383,21 +404,36 @@
     function renderReveal() {
       var it = item(), rows = S.results || [];
       var winners = rows.filter(function (r) { return r.winner; });
-      var banner = winners.length ? (winners.some(function (w) { return w.exact; }) ? "🎉 EXACT PRICE! " : "🏆 ") + winners.map(function (w) { return w.avatar + " " + esc(w.name); }).join(" & ") + (winners.length > 1 ? " tie for the win!" : " wins the round!") : (S.settings.mode === "classic" ? "😬 Everyone went over — no winner this round!" : "No guesses this round!");
+      var wnames = winners.slice(0, 3).map(function (w) { return w.avatar + " " + esc(w.name); }).join(" & ") + (winners.length > 3 ? " & " + (winners.length - 3) + " more" : "");
+      var banner = winners.length ? (winners.some(function (w) { return w.exact; }) ? "🎉 EXACT PRICE! " : "🏆 ") + wnames + (winners.length > 1 ? " tie for the win!" : " wins the round!") : (S.settings.mode === "classic" ? "😬 Everyone went over — no winner this round!" : "No guesses this round!");
       app.innerHTML = '<div class="tv">' + topbar("Round " + (S.round + 1) + " of " + totalRounds() + " · Reveal") +
         '<div class="reveal"><div class="price-box"><img src="' + it.img + '" alt=""><div class="item-title" style="color:var(--gold2);font-size:clamp(1.2rem,2vw,2rem);margin:.2em 0 0">' + esc(it.title) + '</div><div class="price-label">ACTUAL RETAIL PRICE</div><div class="price" id="actual">' + money(it.price) + '</div><div class="winner-banner" id="winner">' + banner + "</div></div>" +
         '<div class="guesses"><h2>' + (S.settings.mode === "classic" ? "Guesses · closest without going over" : "Guesses · closest to the price") + "</h2>" +
-        (rows.length ? rows.map(function (r, i) {
+        (rows.length ? rows.slice(0, 10).map(function (r, i) {
           var d = r.guess == null ? "No guess" : r.exact ? "EXACT!" : money(r.diff) + (r.guess > it.price ? " over" : " under");
           return '<div class="grow ' + (r.winner ? "win" : "") + (r.over ? " over" : "") + '" style="animation-delay:' + (i * 0.08) + 's"><div>' + (r.winner ? "🏆" : r.rank ? "#" + r.rank : "–") + '</div><div>' + r.avatar + '</div><div>' + esc(r.name) + (r.exact ? '<span class="tag">🎉 EXACT PRICE!</span>' : "") + (S.settings.mode === "classic" && r.over ? '<span class="tag" style="background:#ff9b9b">OVER</span>' : "") + '</div><div class="g">' + (r.guess == null ? "—" : money(r.guess)) + '</div><div class="d">' + d + '</div><div class="pts">+' + r.points + "</div></div>";
-        }).join("") : '<div class="empty">No players</div>') +
-        '<div class="board-actions"><button class="btn big" id="board">Leaderboard →</button></div></div></div></div>';
+        }).join("") + (rows.length > 10 ? '<div class="more-note">+ ' + (rows.length - 10) + ' more guess' + (rows.length - 10 === 1 ? '' : 'es') + ' · everyone sees their own result on their phone</div>' : '') : '<div class="empty">No players</div>') +
+        '<div class="board-actions pinned"><button class="btn big" id="board">Leaderboard →</button></div></div></div></div>';
       bindCommon();
       document.getElementById("board").onclick = showBoard;
     }
 
     function sortedPlayers() { return players().sort(function (a, b) { return b.score - a.score || b.wins - a.wins || a.joined - b.joined; }); }
-    function boardRows(showDelta) {
+    var showAll = false;
+    function boardRows(showDelta, limit) {
+      var sp = sortedPlayers(), prevScore = null, rank = 0;
+      var ranks = sp.map(function (p, i) { if (prevScore === null || p.score !== prevScore) { rank = i + 1; prevScore = p.score; } return rank; });
+      var idx = sp.map(function (_, i) { return i; });
+      if (limit && sp.length > limit) idx = idx.slice(0, limit);
+      return idx.map(function (i) { var p = sp[i]; rank = ranks[i];
+        return '<div class="brow ' + (rank === 1 && p.score > 0 ? "r1" : "") + '"><div>' + (rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : rank) + '</div><div>' + p.avatar + '</div><div>' + esc(p.name) + '</div>' + (showDelta ? '<div class="delta">' + (p.last ? "+" + p.last : "+0") + "</div>" : "") + '<div class="wins">🏆 ' + p.wins + '</div><div class="tot">' + p.score.toLocaleString("en-US") + "</div></div>";
+      }).join("");
+    }
+    function showAllBtn(n) {
+      return n > 10 ? '<button class="btn ghost" id="showall">' + (showAll ? "Show Top 10" : "Show All (" + n + ")") + '</button>' : '';
+    }
+    function bindShowAll() { var b = document.getElementById("showall"); if (b) b.onclick = function () { showAll = !showAll; render(); }; }
+    function boardRowsOld(showDelta) {
       var sp = sortedPlayers(), prevScore = null, rank = 0;
       return sp.map(function (p, i) {
         if (prevScore === null || p.score !== prevScore) { rank = i + 1; prevScore = p.score; }
@@ -408,11 +444,11 @@
     function renderBoard() {
       var last = S.round + 1 >= totalRounds();
       app.innerHTML = '<div class="tv">' + topbar("Leaderboard · after round " + (S.round + 1) + " of " + totalRounds()) +
-        '<div class="board"><h2 style="text-align:center;font-family:var(--display);color:var(--gold);font-size:clamp(2rem,4vw,3.6rem);margin:.4em 0">🏆 Leaderboard</h2>' +
-        (sortedPlayers().length ? boardRows(true) : '<div class="empty">No players</div>') +
-        '<div class="board-actions"><button class="btn big" id="next">' + (last ? "Final Results 🎉" : "Next Item →") + '</button></div></div></div>';
-      bindCommon();
-      document.getElementById("next").onclick = nextRound;
+        '<div class="board"><div class="board-head"><h2 style="text-align:center;font-family:var(--display);color:var(--gold);font-size:clamp(1.8rem,3.4vw,3.2rem);margin:.2em 0">🏆 Leaderboard' + (sortedPlayers().length > 10 && !showAll ? ' · Top 10' : '') + '</h2><div class="board-actions pinned"><button class="btn big" id="next">' + (last ? "Final Results 🎉" : "Next Item →") + '</button>' + showAllBtn(sortedPlayers().length) + '</div></div>' +
+        '<div class="board-list' + (showAll ? ' scroll' : ' compact') + '">' + (sortedPlayers().length ? boardRows(true, showAll ? 0 : 10) : '<div class="empty">No players</div>') + '</div>' +
+        '</div></div>';
+      bindCommon(); bindShowAll();
+      document.getElementById("next").onclick = function () { showAll = false; nextRound(); };
     }
 
     function renderFinal() {
@@ -425,10 +461,11 @@
       app.innerHTML = '<div class="tv">' + topbar("Final Results") +
         '<div class="final"><h2 style="font-family:var(--display);color:var(--gold);font-size:clamp(2rem,4.5vw,4rem);margin:.2em 0;text-shadow:0 4px 0 #5c0b13">🎉 ' + (sp[0] ? esc(sp[0].name) + " wins!" : "Game Over") + ' 🎉</h2>' +
         '<div class="podium">' + podium + "</div>" +
-        '<div class="standings">' + boardRows(false) + "</div>" +
-        '<div class="board-actions"><button class="btn big" id="again">Play Again 🔄</button><button class="btn ghost" id="newroom">New Room</button></div></div></div>';
-      bindCommon();
-      document.getElementById("again").onclick = playAgain;
+        '<div class="board-actions pinned final-actions"><button class="btn big" id="again">Play Again 🔄</button><button class="btn ghost" id="newroom">New Room</button>' + showAllBtn(sp.length) + "</div>" +
+        '<div class="standings' + (showAll ? ' scroll' : '') + '">' + boardRows(false, showAll ? 0 : 10) + "</div>" +
+        '</div></div>';
+      bindCommon(); bindShowAll();
+      document.getElementById("again").onclick = function () { showAll = false; playAgain(); };
       document.getElementById("newroom").onclick = newRoom;
     }
 
@@ -478,7 +515,7 @@
     setInterval(function () {
       if (!link) return;
       if (joined && st && !myInfo()) sendJoin();
-      if (pendingGuess && st && st.phase === "guess" && st.round === pendingGuess.round && !(st.locked && st.locked[me.id])) link.send("up", { t: "guess", id: me.id, round: pendingGuess.round, amount: pendingGuess.amount });
+      if (pendingGuess && st && st.phase === "guess" && st.round === pendingGuess.round && !((st.locked && st.locked[me.id]) || (myInfo() && myInfo().g))) link.send("up", { t: "guess", id: me.id, round: pendingGuess.round, amount: pendingGuess.amount });
       if (!st && joined) link.send("up", { t: "hello" });
     }, 2500);
 
@@ -521,7 +558,37 @@
     }
 
     function sortedPlayers() { return (st.players || []).slice().sort(function (a, b) { return b.score - a.score || b.wins - a.wins; }); }
+    function myRank() {
+      var sp = sortedPlayers(), prev = null, rank = 0, out = null;
+      sp.forEach(function (p, i) { if (prev === null || p.score !== prev) { rank = i + 1; prev = p.score; } if (p.id === me.id) out = { rank: rank, score: p.score, n: sp.length }; });
+      return out;
+    }
+    function rankBanner() {
+      var r = myRank();
+      return r ? '<div class="myrank" id="myrank">You\'re #' + r.rank + ' of ' + r.n + ' · ' + r.score.toLocaleString("en-US") + ' pts</div>' : '';
+    }
     function miniBoard() {
+      var sp = sortedPlayers(), prev = null, rank = 0;
+      var ranks = sp.map(function (p, i) { if (prev === null || p.score !== prev) { rank = i + 1; prev = p.score; } return rank; });
+      var myIdx = -1; sp.forEach(function (p, i) { if (p.id === me.id) myIdx = i; });
+      var idx = sp.map(function (_, i) { return i; });
+      var extra = '';
+      if (sp.length > 5) {
+        idx = idx.slice(0, 5);
+        if (myIdx >= 5) { extra = '<div class="more-note small">···</div>'; idx.push(myIdx); }
+      }
+      return '<div class="mini-board">' + extra0(idx, sp, ranks, myIdx) + "</div>";
+    }
+    function extra0(idx, sp, ranks, myIdx) {
+      var html = '';
+      idx.forEach(function (i, k) {
+        if (k === 5 && myIdx >= 5) html += '<div class="more-note small">···</div>';
+        var p = sp[i], rank = ranks[i];
+        html += '<div class="brow ' + (p.id === me.id ? "me" : "") + '"><div>' + (rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : rank) + "</div><div>" + p.avatar + "</div><div>" + esc(p.name) + (p.id === me.id ? ' <span class="tag">YOU</span>' : '') + '</div><div class="delta">' + (p.last ? "+" + p.last : "") + '</div><div class="tot">' + p.score + "</div></div>";
+      });
+      return html;
+    }
+    function miniBoardOld() {
       var sp = sortedPlayers(), prev = null, rank = 0;
       return '<div class="mini-board">' + sp.map(function (p, i) {
         if (prev === null || p.score !== prev) { rank = i + 1; prev = p.score; }
@@ -545,7 +612,7 @@
         return;
       }
       if (st.phase === "guess") {
-        var locked = st.locked && st.locked[me.id];
+        var locked = (st.locked && st.locked[me.id]) || (mine && mine.g);
         var rnd = "Round " + (st.round + 1) + " of " + st.total;
         if (locked) {
           var g = pendingGuess && pendingGuess.round === st.round ? pendingGuess.amount : null;
@@ -581,7 +648,7 @@
           html += '<div class="pts">+' + r.points + " pts</div>";
         } else html += '<div class="mine">You joined after this round started.</div>';
         if (mine) html += '<div class="mine">Total: <b>' + mine.score + " pts</b></div>";
-        html += '<p class="lead wait-dots">' + (st.phase === "board" ? "Leaderboard is on the TV" : "Watch the TV for the reveal") + "</p>" + miniBoard() + "</div></div>";
+        html += rankBanner() + '<p class="lead wait-dots">' + (st.phase === "board" ? "Leaderboard is on the TV" : "Watch the TV for the reveal") + "</p>" + miniBoard() + "</div></div>";
         app.innerHTML = html;
         return;
       }
@@ -590,7 +657,7 @@
         sp.forEach(function (p, i) { if (p.id === me.id) idx = i; });
         app.innerHTML = '<div class="ph">' + head() + '<div class="result"><div style="font-size:4rem">' + (idx === 0 ? "👑" : "🎄") + '</div><h2 style="margin:0">' + (idx === 0 ? "You won!" : "Game over!") + "</h2>" +
           (idx >= 0 ? '<div class="mine">You finished <b>#' + (idx + 1) + "</b> of " + sp.length + " with <b>" + sp[idx].score + " pts</b></div>" : "") +
-          '<p class="lead wait-dots">Waiting for the host to play again</p>' + miniBoard() + "</div></div>";
+          rankBanner() + '<p class="lead wait-dots">Waiting for the host to play again</p>' + miniBoard() + "</div></div>";
         return;
       }
     }
