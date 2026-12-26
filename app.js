@@ -177,6 +177,10 @@
   function Host() {
     var app = document.getElementById("app");
     document.body.className = "host";
+    if (new URLSearchParams(location.search).get("new") === "1") {
+      try { localStorage.removeItem("hpir_host"); } catch (e) {}
+      try { history.replaceState(null, "", location.pathname); } catch (e) {}
+    }
     var saved = lsGet("hpir_host");
     var fresh = !saved || !saved.room || Date.now() - (saved.savedAt || 0) > 12 * 3600 * 1000;
     var S = fresh ? null : saved;
