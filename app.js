@@ -333,6 +333,8 @@
         '<button class="iconbtn" id="mute" title="Sound on/off">' + (Sound.on ? "🔊" : "🔇") + "</button></div>";
     }
     function bindCommon() {
+      var nr = document.getElementById("newroom");
+      if (nr) nr.onclick = newRoom;
       var m = document.getElementById("mute");
       if (m) m.onclick = function () { Sound.on = !Sound.on; Sound.init(); if (Sound.on) Sound.lock(); render(); };
     }
@@ -378,7 +380,7 @@
     }
 
     function topbar(label) {
-      return '<div class="lights"></div><div class="topbar"><div class="brand">🎄 Holiday Price Is Right</div><div class="roundpill">' + label + "</div>" + cornerHtml() + "</div>";
+      return '<div class="lights"></div><div class="topbar"><div class="brand">🎄 Holiday Price Is Right</div><div class="roundpill">' + label + '</div><button class="btn ghost" id="newroom" style="padding:.45em .9em;font-size:.95rem">New Room</button>' + cornerHtml() + "</div>";
     }
     function itemCard(it) {
       return '<div class="item-card"><img src="' + it.img + '" alt="' + esc(it.title) + '"><div class="item-info"><span class="badge">' + esc(it.cat) + '</span><h2 class="item-title">' + esc(it.title) + '</h2><p class="item-desc">' + esc(it.desc) + "</p></div></div>";
