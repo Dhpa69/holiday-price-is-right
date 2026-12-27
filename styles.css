@@ -230,3 +230,236 @@ body.host{overflow:hidden}
 .standings.scroll{max-height:34vh;overflow-y:auto;padding-right:6px}
 .board-list.scroll{overflow-y:auto;padding-right:6px}
 .board-list.scroll .brow,.standings .brow{font-size:clamp(.9rem,1.35vw,1.45rem)}
+
+
+/* =====================================================================
+   PHONE / SCREEN-MIRROR LAYOUTS
+   The TV layout above locks the host screen to 100dvh with overflow hidden.
+   On a phone (portrait, or landscape while AirPlay / screen-mirroring to a
+   TV) that clips the QR code and stacks the lobby buttons on top of the
+   settings. These rules only apply to small screens, so the 1920x1080 TV
+   layout is untouched.
+   ===================================================================== */
+
+/* ---------- Portrait phones (and any narrow portrait screen) ---------- */
+@media (orientation: portrait) and (max-width: 900px) {
+  html, body.host { height: auto; min-height: 100%; }
+  body.host { overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  body.host .tv {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: visible;
+    padding: max(10px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+  }
+  body.host .lights { height: 12px; flex-shrink: 0; }
+  body.host .marquee { margin: 10px 0 4px; }
+  body.host .title { font-size: clamp(2rem, 9.5vw, 3rem); line-height: 1.05; }
+  body.host .subtitle { font-size: 1rem; }
+
+  /* Lobby: one column, natural height, nothing clipped */
+  body.host .lobby { display: flex; flex-direction: column; gap: 16px; margin-top: 12px; flex: none; }
+  body.host .lobby .panel { overflow: visible; min-height: 0; height: auto; padding: 22px 16px 18px; border-radius: 22px; }
+  body.host .qr-panel { padding-top: 30px; justify-content: flex-start; }
+  body.host .qr-box { padding: 14px; border-radius: 18px; }
+  body.host .qr-box svg, body.host .qr-box img { width: min(64vw, 270px); height: min(64vw, 270px); }
+  body.host .scan { font-size: 1.2rem; margin: 22px 0 4px; }
+  body.host .roomcode { font-size: 3.4rem; }
+  body.host .url { font-size: .9rem; }
+  body.host .players-panel h2 { font-size: 1.45rem; margin-bottom: 6px; }
+  body.host .plist { flex: none; min-height: 0; max-height: none; overflow: visible; padding-right: 0; }
+  body.host .plist:has(.empty) { display: none; }
+  body.host .empty { padding: 4px 0; font-size: 1.05rem; }
+  body.host .settings { margin-top: 10px; padding-top: 12px; gap: 12px 10px; }
+  body.host .setting { flex: 1 1 100%; }
+  body.host .setting .seg { display: flex; width: 100%; }
+  body.host .setting .seg button { flex: 1 1 0; padding: .55em .5em; font-size: 1rem; }
+  body.host .setting:not(:first-child) { flex: 1 1 40%; }
+  body.host .lobby-actions { position: static; margin-top: 16px; gap: 12px 10px; justify-content: center; }
+  body.host .lobby-actions .btn.big { flex: 1 1 100%; font-size: 1.5rem; padding: .8em 1em; }
+  body.host .lobby-actions .btn.ghost { flex: 1 1 40%; font-size: 1.05rem; padding: .7em .8em; }
+  body.host .lobby-actions .conn { flex: 1 1 100%; justify-content: center; }
+  body.host .footer-note { margin-top: 14px; }
+
+  /* Top bar on round / reveal / leaderboard / final screens */
+  body.host .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand brand" "round new" "corner corner";
+    gap: 8px 10px;
+    align-items: center;
+    margin-top: 8px;
+  }
+  body.host .topbar .brand { grid-area: brand; font-size: 1.6rem; white-space: nowrap; justify-self: center; }
+  body.host .topbar .roundpill { grid-area: round; justify-self: start; align-self: center; font-size: .95rem; padding: .3em .8em; text-align: center; white-space: normal; max-width: 100%; min-width: 0; }
+  body.host .topbar #newroom { grid-area: new; justify-self: end; align-self: center; white-space: nowrap; }
+  body.host .corner { grid-area: corner; justify-self: center; gap: 8px; padding: 5px 8px 5px 5px; }
+  body.host .corner .qr-mini svg { width: 48px; height: 48px; }
+  body.host .corner .rc { font-size: 1.35rem; }
+  body.host .corner .lbl { font-size: .62rem; }
+  body.host .corner .iconbtn { width: 2.2em; height: 2.2em; font-size: 1rem; }
+
+  /* Question / guessing */
+  body.host .stage { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; flex: none; align-items: stretch; }
+  body.host .item-card { border-radius: 22px; box-shadow: 0 0 0 5px var(--gold), 0 0 0 10px var(--red2), var(--shadow); margin: 0 4px; }
+  body.host .stage .item-card img { aspect-ratio: auto; height: min(24vh, 200px); max-height: none; object-fit: contain; }
+  body.host .item-card img { aspect-ratio: 4/3; max-height: 28vh; object-fit: contain; }
+  body.host .item-info { padding: 12px 16px 16px; }
+  body.host .item-title { font-size: 1.9rem; }
+  body.host .item-desc { font-size: 1.05rem; }
+  body.host .side { gap: 12px; max-height: none; }
+  body.host .prompt { font-size: 1.45rem; }
+  body.host .timer { width: 124px; height: 124px; }
+  body.host .timer .num { font-size: 3.6rem; }
+  body.host .counter { font-size: 1.2rem; }
+  body.host .locked-grid { max-height: none; overflow: visible; }
+  body.host .host-actions { padding-bottom: 6px; }
+
+  /* Reveal */
+  body.host .reveal { display: flex; flex-direction: column; gap: 18px; margin-top: 18px; flex: none; }
+  body.host .price-box { padding: 0 6px; }
+  body.host .price-box img { width: min(100%, 340px); }
+  body.host .price { font-size: 4.2rem; }
+  body.host .winner-banner { font-size: 1.15rem; }
+  body.host .guesses { overflow: visible; max-height: none; gap: 8px; }
+  body.host .guesses h2 { font-size: 1.3rem; text-align: center; }
+  body.host .grow { grid-template-columns: 1.8em 1.4em minmax(0,1fr) auto auto; gap: 6px; padding: 8px 10px; font-size: 1rem; }
+  body.host .grow .d { grid-column: 3; font-size: .8em; }
+  body.host .guesses .board-actions { margin-top: 6px; }
+
+  /* Leaderboard */
+  body.host .board { overflow: visible; margin-top: 14px; flex: none; }
+  body.host .board-head { flex-wrap: wrap; justify-content: center; gap: 8px; }
+  body.host .board-head h2 { flex: 1 1 100%; font-size: 2rem !important; }
+  body.host .board-actions { flex-wrap: wrap; gap: 10px; }
+  body.host .board-actions .btn.big { font-size: 1.3rem; padding: .7em 1.3em; }
+  body.host .board-list { overflow: visible; flex: none; margin-top: 10px; }
+  body.host .board-list.scroll { overflow: visible; }
+  body.host .brow { grid-template-columns: 2em 1.5em minmax(0,1fr) auto auto auto; gap: 6px; padding: 8px 10px; font-size: 1.05rem; margin-bottom: 7px; }
+  body.host .brow .wins { min-width: 2.6em; }
+  body.host .brow .tot { min-width: 3em; }
+  body.host .brow .delta { min-width: 2.8em; }
+
+  /* Final */
+  body.host .final { overflow: visible; flex: none; }
+  body.host .final .podium { gap: 8px; width: 100%; }
+  body.host .final .pod { width: 30%; }
+  body.host .final .pod .nm { font-size: 1.05rem; }
+  body.host .final .pod .sc { font-size: .95rem; }
+  body.host .final-actions { flex-wrap: wrap; width: 100%; padding: 8px 0; }
+  body.host .final-actions .btn.big { font-size: 1.3rem; padding: .7em 1.2em; }
+  body.host .standings { grid-template-columns: 1fr; width: 100%; gap: 6px; }
+  body.host .standings.scroll { max-height: none; overflow: visible; }
+  body.host .standings .brow { grid-template-columns: 2em 1.5em minmax(0,1fr) auto auto; }
+}
+
+/* ---------- Landscape phones (held sideways, mirrored to the TV) ---------- */
+@media (orientation: landscape) and (max-height: 560px) {
+  html, body.host { height: auto; min-height: 100%; }
+  body.host { overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  body.host .tv {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: visible;
+    padding: 6px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));
+  }
+  body.host .lights { height: 8px; background-size: 44px 8px, 44px 8px, 44px 8px; background-position: 0 2px, 15px 2px, 30px 2px; flex-shrink: 0; }
+  body.host .marquee { margin: 4px 0 2px; }
+  body.host .title { font-size: 1.9rem; }
+  body.host .title small { margin-top: .25em; font-size: .3em; }
+  body.host .subtitle { display: none; }
+
+  /* Lobby: two columns that fit the short screen */
+  body.host .lobby { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 14px; margin-top: 6px; flex: 1 0 auto; }
+  body.host .lobby .panel { overflow: visible; padding: 14px 14px 10px; border-radius: 18px; }
+  body.host .qr-panel { padding-top: 18px; justify-content: center; }
+  body.host .qr-box { padding: 8px; border-radius: 14px; box-shadow: 0 0 0 4px var(--gold), 0 0 0 8px var(--red2), var(--shadow); }
+  body.host .qr-box svg, body.host .qr-box img { width: min(34vh, 150px); height: min(34vh, 150px); }
+  body.host .scan { font-size: 1rem; margin: 12px 0 2px; }
+  body.host .roomlabel { font-size: .75rem; }
+  body.host .roomcode { font-size: 2.3rem; }
+  body.host .url { font-size: .75rem; margin-top: 2px; }
+  body.host .players-panel h2 { font-size: 1.2rem; margin-bottom: 4px; }
+  body.host .plist { min-height: 0; max-height: 22vh; flex: 1 1 auto; }
+  body.host .plist:has(.empty) { max-height: none; flex: 0 0 auto; }
+  body.host .empty { padding: 2px 0; font-size: .95rem; }
+  body.host .settings { margin-top: 6px; padding-top: 6px; gap: 6px 10px; align-items: flex-end; }
+  body.host .setting label { font-size: .7rem; }
+  body.host .seg { padding: 3px; gap: 3px; }
+  body.host .seg button { padding: .3em .7em; font-size: .9rem; }
+  body.host .lobby-actions { position: static; margin-top: 8px; gap: 8px; align-items: center; }
+  body.host .lobby-actions .btn { box-shadow: 0 3px 0 #8a6508, 0 6px 12px rgba(0,0,0,.35); }
+  body.host .lobby-actions .btn.ghost { box-shadow: none; }
+  body.host .lobby-actions .btn.big { font-size: 1.15rem; padding: .5em 1.1em; }
+  body.host .lobby-actions .btn.ghost { font-size: .9rem; padding: .45em .8em; }
+  body.host .lobby-actions .conn { font-size: .78rem; }
+  body.host .footer-note { display: none; }
+
+  /* Top bar */
+  body.host .topbar { margin-top: 4px; gap: 10px; }
+  body.host .topbar .brand { font-size: 1.25rem; white-space: nowrap; }
+  body.host .roundpill { font-size: .9rem; padding: .25em .8em; white-space: nowrap; }
+  body.host .topbar #newroom { padding: .35em .8em !important; font-size: .85rem !important; white-space: nowrap; }
+  body.host .corner { padding: 4px 8px 4px 4px; gap: 8px; border-radius: 12px; }
+  body.host .corner .qr-mini svg { width: 50px; height: 50px; }
+  body.host .corner .rc { font-size: 1.25rem; }
+  body.host .corner .lbl { font-size: .6rem; }
+  body.host .corner .iconbtn { width: 2em; height: 2em; font-size: .95rem; }
+
+  /* Question */
+  body.host .stage { margin-top: 10px; gap: 18px; align-items: center; flex: 1 0 auto; }
+  body.host .item-card { box-shadow: 0 0 0 4px var(--gold), 0 0 0 8px var(--red2), var(--shadow); border-radius: 18px; margin: 0 6px; }
+  body.host .item-card img { aspect-ratio: auto; height: 24vh; max-height: none; object-fit: contain; }
+  body.host .item-info { padding: 6px 14px 8px; }
+  body.host .badge { font-size: .65rem; }
+  body.host .item-title { font-size: 1.35rem; margin: .15em 0 .1em; }
+  body.host .item-desc { font-size: .85rem; }
+  body.host .side { gap: 6px; max-height: none; }
+  body.host .prompt { font-size: 1.15rem; }
+  body.host .timer { width: min(24vh, 110px); height: min(24vh, 110px); }
+  body.host .timer .num { font-size: 2.6rem; }
+  body.host .counter { font-size: 1rem; }
+  body.host .locked-grid { max-height: 16vh; gap: 4px 6px; }
+  body.host .lk { font-size: .85rem; padding: .2em .6em; }
+  body.host .host-actions .btn { font-size: .95rem; padding: .45em 1em; }
+
+  /* Reveal */
+  body.host .reveal { margin-top: 10px; flex: 1 0 auto; gap: 18px; align-items: start; }
+  body.host .price-box { gap: 2px; }
+  body.host .price-box img { width: min(100%, 20vh); box-shadow: 0 0 0 4px var(--gold), 0 0 0 7px var(--red2); border-radius: 12px; }
+  body.host .price-box .item-title { font-size: 1.05rem !important; }
+  body.host .price-label { font-size: .75rem; margin-top: 2px; }
+  body.host .price { font-size: 3rem; }
+  body.host .winner-banner { font-size: .95rem; padding: .3em .8em; }
+  body.host .guesses { gap: 4px; overflow: visible; max-height: none; }
+  body.host .guesses h2 { font-size: 1.15rem; }
+  body.host .guesses .grow { padding: 3px 10px; font-size: .9rem; }
+  body.host .guesses .board-actions { padding-top: 6px; }
+  body.host .board-actions .btn.big { font-size: 1.1rem; padding: .5em 1.2em; }
+
+  /* Leaderboard */
+  body.host .board { margin-top: 6px; overflow: visible; }
+  body.host .board-head h2 { font-size: 1.5rem !important; }
+  body.host .board-list { overflow: visible; }
+  body.host .board-list .brow, body.host .board-list.compact .brow { padding: 3px 12px; font-size: .95rem; margin-bottom: 4px; }
+
+  /* Final */
+  body.host .final { margin-top: 2px; overflow: visible; }
+  body.host .final h2 { font-size: 1.6rem !important; }
+  body.host .final .podium { margin: 2px 0; }
+  body.host .final .pod .av { font-size: 1.6rem; }
+  body.host .final .pod .nm { font-size: .95rem; }
+  body.host .final .pod .sc { font-size: .8rem; }
+  body.host .final .pod .step { font-size: 1.15rem; line-height: 1; padding-top: 0; overflow: visible; align-items: center; justify-content: center; }
+  body.host .final .podium { align-items: flex-end; }
+  body.host .final .pod.p1 .step { height: 52px; }
+  body.host .final .pod.p2 .step { height: 40px; }
+  body.host .final .pod.p3 .step { height: 34px; }
+  body.host .final-actions { padding: 4px 0; }
+  body.host .final-actions .btn.big { font-size: 1.05rem; padding: .45em 1.1em; }
+  body.host .final-actions .btn.ghost { font-size: .9rem; padding: .45em .9em; }
+  body.host .standings { gap: 3px 10px; }
+  body.host .standings .brow { padding: 2px 10px; font-size: .85rem; }
+  body.host .standings.scroll { max-height: none; }
+}
